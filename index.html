@@ -544,7 +544,7 @@
 
   <header>
     <h1 class="site-title">SIGC Golf Attendants</h1>
-    <p class="site-sub">As of October 22, 2026</p>
+    <p class="site-sub">As of December 9, 2026</p>
 
     <div class="info-bar">
       <span class="info-badge">
@@ -723,9 +723,9 @@
 <script>
 // ════════ CONFIG ════════
 const ADMIN_PASSWORD = 'sigc2026'    // ← 必要に応じて変更
-const APP_VERSION    = '1.8.2'
-const CURRENT_LIST   = { id: '2026-10-22', label: '2026年10月22日' }   // ← リスト更新時に変更
-const APP_REG_DATE   = '2026年10月'
+const APP_VERSION    = '1.9.0'
+const CURRENT_LIST   = { id: '2026-12-09', label: '2026年12月9日' }   // ← リスト更新時に変更
+const APP_REG_DATE   = '2026年12月'
 
 // ════════ STATE ════════
 let ALL = [], overrides = {}, currentFilter = 'all', isAdmin = false, currentStyle = 'photo'
@@ -1004,7 +1004,7 @@ function importMyData(input) {
     if (!data || data.type !== 'favorites-memos' || !Array.isArray(data.favorites) || typeof data.memos !== 'object') {
       showToast('⚠️ SIGCのバックアップファイルではありません'); return
     }
-    const newFav = data.favorites.map(Number).filter(n => n >= 200 && n <= 319)
+    const newFav = data.favorites.map(Number).filter(n => ALL.some(a => a.no === n))
     const newMemo = {}
     Object.keys(data.memos || {}).forEach(k => {
       const m = data.memos[k]
