@@ -348,6 +348,8 @@
     padding: 16px;
   }
   .modal-overlay.open { display: flex; }
+  /* 詳細・メモ画面は一覧（お気に入り一覧・過去のキャディ）の上に重ねて開く */
+  #detailOverlay { z-index: 210; }
   .modal {
     background: var(--white); border-radius: 20px;
     padding: 32px 28px; width: min(440px, 100%);
@@ -570,10 +572,10 @@
       <button class="filter-tab"        data-filter="leave"  onclick="setFilter('leave',this)">ON LEAVE</button>
       <button class="filter-tab"        data-filter="coming" onclick="setFilter('coming',this)">COMING SOON</button>
       <button class="filter-tab"        data-filter="round"  onclick="setFilter('round',this)">🚩 ラウンド同伴可能</button>
-      <button class="filter-tab"        data-filter="fav"    onclick="setFilter('fav',this)">⭐ お気に入り</button>
+      <button class="filter-tab"        data-filter="fav"    onclick="setFilter('fav',this)">💛 お気に入り</button>
     </div>
     <div class="my-tools">
-      <button class="my-tool" onclick="openFavList()">⭐ お気に入り一覧</button>
+      <button class="my-tool" onclick="openFavList()">💛 お気に入り一覧</button>
       <button class="my-tool" onclick="openHistory()">🕘 過去のキャディ検索</button>
       <button class="my-tool" onclick="exportMyData()">💾 バックアップ書き出し</button>
       <button class="my-tool" onclick="document.getElementById('importFile').click()">📂 バックアップ読み込み</button>
@@ -682,7 +684,7 @@
     <h2 id="detailTitle">—</h2>
     <p class="modal-sub" id="detailSub">No.000</p>
     <div class="detail-tags" id="detailTags"></div>
-    <button class="fav-toggle" id="detailFavBtn" onclick="toggleFav(currentDetailNo)">☆ お気に入りに登録</button>
+    <button class="fav-toggle" id="detailFavBtn" onclick="toggleFav(currentDetailNo)">🤍 お気に入りに登録</button>
     <label class="memo-label" for="memoInput">📝 メモ</label>
     <textarea class="memo-area" id="memoInput" placeholder="例：丁寧で話しやすい／グリーンの読みが正確 など"></textarea>
     <div class="memo-meta" id="memoMeta"></div>
@@ -723,7 +725,7 @@
 <script>
 // ════════ CONFIG ════════
 const ADMIN_PASSWORD = 'sigc2026'    // ← 必要に応じて変更
-const APP_VERSION    = '1.9.0'
+const APP_VERSION    = '1.9.1'
 const CURRENT_LIST   = { id: '2026-12-09', label: '2026年12月9日' }   // ← リスト更新時に変更
 const APP_REG_DATE   = '2026年12月'
 
@@ -766,7 +768,7 @@ function toggleFav(no, e) {
   else favorites.push(no)
   favorites.sort((a, b) => a - b)
   if (!saveMyData()) return
-  showToast(isFav(no) ? `⭐ No.${no} をお気に入りに登録しました` : `No.${no} をお気に入りから外しました`)
+  showToast(isFav(no) ? `💛 No.${no} をお気に入りに登録しました` : `No.${no} をお気に入りから外しました`)
   updateFilterCounts(); render()
   if (currentDetailNo === no) refreshDetail()
   if (document.getElementById('favListOverlay').classList.contains('open')) renderFavList()
@@ -791,7 +793,7 @@ function refreshDetail() {
     tags.map(t => `<span>${t}</span>`).join('') + (a.round ? '<span class="round">🚩 ラウンド同伴可能</span>' : '')
   const btn = document.getElementById('detailFavBtn')
   btn.classList.toggle('on', isFav(no))
-  btn.textContent = isFav(no) ? '★ お気に入り登録済み（タップで解除）' : '☆ お気に入りに登録'
+  btn.textContent = isFav(no) ? '💛 お気に入り登録済み（タップで解除）' : '🤍 お気に入りに登録'
   const m = memos[no]
   let meta = ''
   if (hasMemo(no)) {
@@ -845,8 +847,8 @@ function favRowHTML(no) {
   const stLabel = st === 'leave' ? ' ・ON LEAVE' : st === 'coming' ? ' ・COMING SOON' : ''
   const memo = hasMemo(no) ? `<div class="fav-memo">${esc(memos[no].text)}</div>` : `<div class="fav-memo empty">メモなし</div>`
   const favBtn = isFav(no)
-    ? `<button onclick="toggleFav(${no})">★ お気に入り解除</button>`
-    : `<button onclick="toggleFav(${no})">☆ お気に入り登録</button>`
+    ? `<button onclick="toggleFav(${no})">💛 お気に入り解除</button>`
+    : `<button onclick="toggleFav(${no})">🤍 お気に入り登録</button>`
   return `<div class="fav-row">${img}
     <div class="fav-info">
       <div class="fav-name">No.${no} ${esc(caddieName(no))}<small>${a && a.round ? ' 🚩' : ''}${stLabel}</small></div>
@@ -860,7 +862,7 @@ function renderFavList() {
   document.getElementById('favListSub').textContent = `お気に入り ${favNos.length} 名 ・ メモ ${Object.keys(memos).filter(hasMemo).length} 件`
   let html = ''
   if (!favNos.length && !memoOnly.length) {
-    html = `<div class="fav-empty">まだ登録がありません。<br>カードの ☆ をタップするとお気に入りに登録できます。<br>写真をタップするとメモを書けます。</div>`
+    html = `<div class="fav-empty">まだ登録がありません。<br>カードの 🤍 をタップするとお気に入りに登録できます。<br>写真をタップするとメモを書けます。</div>`
   } else {
     html += favNos.length ? `<div class="fav-list">${favNos.map(favRowHTML).join('')}</div>` : `<div class="fav-empty">お気に入りはまだありません</div>`
     if (memoOnly.length) html += `<div class="fav-section">📝 メモのみのキャディ</div><div class="fav-list">${memoOnly.map(favRowHTML).join('')}</div>`
@@ -1151,7 +1153,7 @@ function updateFilterCounts() {
   document.querySelector('[data-filter="leave"]').textContent  = `ON LEAVE (${c.leave})`
   document.querySelector('[data-filter="coming"]').textContent = `COMING SOON (${c.coming})`
   document.querySelector('[data-filter="round"]').textContent  = `🚩 ラウンド同伴可能 (${roundN})`
-  document.querySelector('[data-filter="fav"]').textContent    = `⭐ お気に入り (${favorites.length})`
+  document.querySelector('[data-filter="fav"]').textContent    = `💛 お気に入り (${favorites.length})`
 }
 
 function render() {
@@ -1175,7 +1177,7 @@ function render() {
 
   if (!filtered.length) {
     grid.innerHTML = currentFilter === 'fav' && !q
-      ? `<div class="no-results"><div class="icon">⭐</div><p>お気に入りはまだありません。<br>カードの ☆ をタップすると登録できます。</p></div>`
+      ? `<div class="no-results"><div class="icon">💛</div><p>お気に入りはまだありません。<br>カードの 🤍 をタップすると登録できます。</p></div>`
       : `<div class="no-results"><div class="icon">🌸</div><p>「${esc(q)}」に一致する結果はありませんでした。</p></div>`
     return
   }
@@ -1200,7 +1202,7 @@ function render() {
 
     const fav = isFav(a.no)
     return `<div class="card" style="animation-delay:${i*0.02}s">
-      <button class="fav-star ${fav ? 'on' : ''}" onclick="toggleFav(${a.no}, event)" aria-label="お気に入り">${fav ? '★' : '☆'}</button>
+      <button class="fav-star ${fav ? 'on' : ''}" onclick="toggleFav(${a.no}, event)" aria-label="お気に入り">${fav ? '💛' : '🤍'}</button>
       ${hasMemo(a.no) ? '<span class="memo-badge">📝</span>' : ''}
       <img src="${getImgSrc(a, currentStyle)}" alt="${esc(a.name)}" loading="lazy" onclick="openDetail(${a.no})">
       ${roundBar}${statusBar}${adminSec}
