@@ -218,6 +218,7 @@
   .shelf-btn .bh { filter: grayscale(1); opacity: 0.35; }
   .shelf-btn.on { background: #f2f2f2; border-color: #555; }
   .shelf-btn.on .bh, .bh-black { filter: grayscale(1) brightness(0); opacity: 1; }
+  .memo-badge.top { top: 6px; }
   .card.shelved img { filter: grayscale(1); opacity: 0.55; }
   .card.shelved { border-color: #ddd; }
   .memo-badge {
@@ -762,7 +763,7 @@
 <script>
 // ════════ CONFIG ════════
 const ADMIN_PASSWORD = 'sigc2026'    // ← 必要に応じて変更
-const APP_VERSION    = '1.10.0'
+const APP_VERSION    = '1.10.1'
 const CURRENT_LIST   = { id: '2026-12-09', label: '2026年12月9日' }   // ← リスト更新時に変更
 const APP_REG_DATE   = '2026年12月'
 
@@ -1293,9 +1294,9 @@ function render() {
 
     const fav = isFav(a.no), shelf = isShelved(a.no)
     return `<div class="card${shelf ? ' shelved' : ''}" style="animation-delay:${i*0.02}s">
-      <button class="shelf-btn ${shelf ? 'on' : ''}" onclick="toggleShelf(${a.no}, event)" aria-label="お蔵入り"><span class="bh">💔</span></button>
+      ${fav ? '' : `<button class="shelf-btn ${shelf ? 'on' : ''}" onclick="toggleShelf(${a.no}, event)" aria-label="お蔵入り"><span class="bh">💔</span></button>`}
       <button class="fav-star ${fav ? 'on' : ''}" onclick="toggleFav(${a.no}, event)" aria-label="お気に入り">${fav ? '💛' : '🤍'}</button>
-      ${hasMemo(a.no) ? '<span class="memo-badge">📝</span>' : ''}
+      ${hasMemo(a.no) ? `<span class="memo-badge${fav ? ' top' : ''}">📝</span>` : ''}
       <img src="${getImgSrc(a, currentStyle)}" alt="${esc(a.name)}" loading="lazy" onclick="openDetail(${a.no})">
       ${roundBar}${statusBar}${adminSec}
     </div>`

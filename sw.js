@@ -1,6 +1,6 @@
 // SIGC Golf Attendants — Service Worker
 // バージョンを上げると古いキャッシュが自動削除されます
-const CACHE_NAME = 'sigc-v1.10.0'
+const CACHE_NAME = 'sigc-v1.10.1'
 
 const PRECACHE = [
   './',
