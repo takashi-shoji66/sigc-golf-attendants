@@ -205,8 +205,23 @@
     box-shadow: 0 2px 6px rgba(0,0,0,0.08);
   }
   .fav-star.on { color: #e0a100; border-color: #f3d27a; background: #fffaf0; }
-  .memo-badge {
+  /* お蔵入り（💔）: 未登録=薄いグレー、登録済み=ブラック */
+  .shelf-btn {
     position: absolute; top: 6px; left: 6px; z-index: 2;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255,255,255,0.92); border: 1.5px solid #ddd;
+    font-size: 17px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0; font-family: inherit;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+  .shelf-btn .bh { filter: grayscale(1); opacity: 0.35; }
+  .shelf-btn.on { background: #f2f2f2; border-color: #555; }
+  .shelf-btn.on .bh, .bh-black { filter: grayscale(1) brightness(0); opacity: 1; }
+  .card.shelved img { filter: grayscale(1); opacity: 0.55; }
+  .card.shelved { border-color: #ddd; }
+  .memo-badge {
+    position: absolute; top: 46px; left: 6px; z-index: 2;
     background: rgba(255,255,255,0.92); border: 1.5px solid var(--pink-light);
     border-radius: 12px; padding: 3px 7px; font-size: 12px; line-height: 1;
     pointer-events: none;
@@ -237,6 +252,14 @@
     cursor: pointer; font-family: inherit; margin-bottom: 14px;
   }
   .fav-toggle.on { background: #e0a100; border-color: #e0a100; color: var(--white); }
+  .shelf-toggle {
+    width: 100%; padding: 9px 0; border-radius: 10px; font-size: 13px; font-weight: 600;
+    border: 1.5px solid #ccc; background: #fafafa; color: #555;
+    cursor: pointer; font-family: inherit; margin: -6px 0 14px;
+  }
+  .shelf-toggle.on { background: #333; border-color: #333; color: var(--white); }
+  .shelf-toggle.on .bh-black { filter: grayscale(1) brightness(2); }
+  .fav-row.shelved img { filter: grayscale(1); opacity: 0.6; }
   .memo-label { font-size: 12px; font-weight: 600; color: var(--dark); margin-bottom: 6px; display: block; }
   .memo-area {
     width: 100%; min-height: 110px; padding: 11px 14px; resize: vertical;
@@ -573,9 +596,11 @@
       <button class="filter-tab"        data-filter="coming" onclick="setFilter('coming',this)">COMING SOON</button>
       <button class="filter-tab"        data-filter="round"  onclick="setFilter('round',this)">🚩 ラウンド同伴可能</button>
       <button class="filter-tab"        data-filter="fav"    onclick="setFilter('fav',this)">💛 お気に入り</button>
+      <button class="filter-tab"        data-filter="shelf"  onclick="setFilter('shelf',this)">💔 お蔵入り</button>
     </div>
     <div class="my-tools">
       <button class="my-tool" onclick="openFavList()">💛 お気に入り一覧</button>
+      <button class="my-tool" onclick="openShelfList()"><span class="bh-black">💔</span> お蔵入りリスト</button>
       <button class="my-tool" onclick="openHistory()">🕘 過去のキャディ検索</button>
       <button class="my-tool" onclick="exportMyData()">💾 バックアップ書き出し</button>
       <button class="my-tool" onclick="document.getElementById('importFile').click()">📂 バックアップ読み込み</button>
@@ -685,6 +710,7 @@
     <p class="modal-sub" id="detailSub">No.000</p>
     <div class="detail-tags" id="detailTags"></div>
     <button class="fav-toggle" id="detailFavBtn" onclick="toggleFav(currentDetailNo)">🤍 お気に入りに登録</button>
+    <button class="shelf-toggle" id="detailShelfBtn" onclick="toggleShelf(currentDetailNo)">💔 お蔵入りにする</button>
     <label class="memo-label" for="memoInput">📝 メモ</label>
     <textarea class="memo-area" id="memoInput" placeholder="例：丁寧で話しやすい／グリーンの読みが正確 など"></textarea>
     <div class="memo-meta" id="memoMeta"></div>
@@ -720,12 +746,23 @@
   </div>
 </div>
 
+<!-- Shelved (お蔵入り) List Modal -->
+<div class="modal-overlay" id="shelfListOverlay" onclick="closeShelfList(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h2>お蔵入りリスト</h2>
+    <p class="modal-sub" id="shelfListSub">SHELVED</p>
+    <div id="shelfListBody"></div>
+    <p class="fav-note">※お蔵入りは、この端末の中だけに保存されます（他の人には見えません）。<br>お気に入りと同じく「💾 バックアップ書き出し」で保存できます。</p>
+    <button class="cancel-btn" onclick="closeShelfList()">閉じる</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 // ════════ CONFIG ════════
 const ADMIN_PASSWORD = 'sigc2026'    // ← 必要に応じて変更
-const APP_VERSION    = '1.9.1'
+const APP_VERSION    = '1.10.0'
 const CURRENT_LIST   = { id: '2026-12-09', label: '2026年12月9日' }   // ← リスト更新時に変更
 const APP_REG_DATE   = '2026年12月'
 
@@ -738,18 +775,22 @@ let pendingNewPhoto = null
 // ════════ FAVORITES & MEMOS (この端末に保存) ════════
 const FAV_KEY  = 'sigc_favorites'
 const MEMO_KEY = 'sigc_memos'
+const SHELF_KEY = 'sigc_shelved'
 let favorites = []      // [番号, ...]
 let memos = {}          // { 番号: { text, name, updated } }
+let shelved = []        // お蔵入り [番号, ...]（お気に入りとは同時に登録しない）
 let currentDetailNo = null
 
 function loadMyData() {
   try { const f = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); favorites = Array.isArray(f) ? f.map(Number) : [] } catch(e) { favorites = [] }
   try { const m = JSON.parse(localStorage.getItem(MEMO_KEY) || '{}'); memos = (m && typeof m === 'object') ? m : {} } catch(e) { memos = {} }
+  try { const s = JSON.parse(localStorage.getItem(SHELF_KEY) || '[]'); shelved = Array.isArray(s) ? s.map(Number) : [] } catch(e) { shelved = [] }
 }
 function saveMyData() {
   try {
     localStorage.setItem(FAV_KEY, JSON.stringify(favorites))
     localStorage.setItem(MEMO_KEY, JSON.stringify(memos))
+    localStorage.setItem(SHELF_KEY, JSON.stringify(shelved))
     return true
   } catch(e) {
     showToast('⚠️ 保存できませんでした（プライベートブラウズ中の可能性）')
@@ -757,6 +798,7 @@ function saveMyData() {
   }
 }
 function isFav(no)   { return favorites.includes(Number(no)) }
+function isShelved(no) { return shelved.includes(Number(no)) }
 function hasMemo(no) { return !!(memos[no] && memos[no].text && memos[no].text.trim()) }
 function findCaddie(no) { return ALL.find(x => x.no === Number(no)) }
 function caddieName(no) { const a = findCaddie(no); return (a && a.name) ? a.name : '(名前未定)' }
@@ -764,14 +806,30 @@ function caddieName(no) { const a = findCaddie(no); return (a && a.name) ? a.nam
 function toggleFav(no, e) {
   if (e) e.stopPropagation()
   no = Number(no)
+  let moved = false
   if (isFav(no)) favorites = favorites.filter(n => n !== no)
-  else favorites.push(no)
+  else { favorites.push(no); if (isShelved(no)) { shelved = shelved.filter(n => n !== no); moved = true } }
   favorites.sort((a, b) => a - b)
   if (!saveMyData()) return
-  showToast(isFav(no) ? `💛 No.${no} をお気に入りに登録しました` : `No.${no} をお気に入りから外しました`)
+  showToast(isFav(no) ? `💛 No.${no} をお気に入りに登録しました${moved ? '（お蔵入りから外しました）' : ''}` : `No.${no} をお気に入りから外しました`)
+  refreshMyViews(no)
+}
+function toggleShelf(no, e) {
+  if (e) e.stopPropagation()
+  no = Number(no)
+  let moved = false
+  if (isShelved(no)) shelved = shelved.filter(n => n !== no)
+  else { shelved.push(no); if (isFav(no)) { favorites = favorites.filter(n => n !== no); moved = true } }
+  shelved.sort((a, b) => a - b)
+  if (!saveMyData()) return
+  showToast(isShelved(no) ? `💔 No.${no} をお蔵入りにしました${moved ? '（お気に入りから外しました）' : ''}` : `No.${no} をお蔵入りから外しました`)
+  refreshMyViews(no)
+}
+function refreshMyViews(no) {
   updateFilterCounts(); render()
   if (currentDetailNo === no) refreshDetail()
   if (document.getElementById('favListOverlay').classList.contains('open')) renderFavList()
+  if (document.getElementById('shelfListOverlay').classList.contains('open')) renderShelfList()
 }
 
 // ── 詳細・メモ画面 ──
@@ -794,6 +852,9 @@ function refreshDetail() {
   const btn = document.getElementById('detailFavBtn')
   btn.classList.toggle('on', isFav(no))
   btn.textContent = isFav(no) ? '💛 お気に入り登録済み（タップで解除）' : '🤍 お気に入りに登録'
+  const sb = document.getElementById('detailShelfBtn')
+  sb.classList.toggle('on', isShelved(no))
+  sb.innerHTML = isShelved(no) ? '<span class="bh-black">💔</span> お蔵入り中（タップで解除）' : '<span class="bh-black">💔</span> お蔵入りにする'
   const m = memos[no]
   let meta = ''
   if (hasMemo(no)) {
@@ -818,6 +879,7 @@ function saveMemo() {
   showToast(`📝 No.${no} のメモを保存しました`)
   refreshDetail(); render()
   if (document.getElementById('favListOverlay').classList.contains('open')) renderFavList()
+  if (document.getElementById('shelfListOverlay').classList.contains('open')) renderShelfList()
 }
 function deleteMemo() {
   const no = currentDetailNo
@@ -829,6 +891,7 @@ function deleteMemo() {
   showToast(`No.${no} のメモを削除しました`)
   refreshDetail(); render()
   if (document.getElementById('favListOverlay').classList.contains('open')) renderFavList()
+  if (document.getElementById('shelfListOverlay').classList.contains('open')) renderShelfList()
 }
 
 // ── お気に入り一覧 ──
@@ -846,10 +909,12 @@ function favRowHTML(no) {
   const st = a ? getStatus(a) : ''
   const stLabel = st === 'leave' ? ' ・ON LEAVE' : st === 'coming' ? ' ・COMING SOON' : ''
   const memo = hasMemo(no) ? `<div class="fav-memo">${esc(memos[no].text)}</div>` : `<div class="fav-memo empty">メモなし</div>`
-  const favBtn = isFav(no)
+  const favBtn = isShelved(no)
+    ? `<button onclick="toggleShelf(${no})"><span class="bh-black">💔</span> お蔵入り解除</button>`
+    : isFav(no)
     ? `<button onclick="toggleFav(${no})">💛 お気に入り解除</button>`
     : `<button onclick="toggleFav(${no})">🤍 お気に入り登録</button>`
-  return `<div class="fav-row">${img}
+  return `<div class="fav-row${isShelved(no) ? ' shelved' : ''}">${img}
     <div class="fav-info">
       <div class="fav-name">No.${no} ${esc(caddieName(no))}<small>${a && a.round ? ' 🚩' : ''}${stLabel}</small></div>
       ${memo}
@@ -858,8 +923,8 @@ function favRowHTML(no) {
 }
 function renderFavList() {
   const favNos = favorites.slice().sort((a, b) => a - b)
-  const memoOnly = Object.keys(memos).map(Number).filter(n => hasMemo(n) && !isFav(n)).sort((a, b) => a - b)
-  document.getElementById('favListSub').textContent = `お気に入り ${favNos.length} 名 ・ メモ ${Object.keys(memos).filter(hasMemo).length} 件`
+  const memoOnly = Object.keys(memos).map(Number).filter(n => hasMemo(n) && !isFav(n) && !isShelved(n)).sort((a, b) => a - b)
+  document.getElementById('favListSub').textContent = `お気に入り ${favNos.length} 名 ・ メモ ${Object.keys(memos).filter(n => hasMemo(n) && !isShelved(n)).length} 件`
   let html = ''
   if (!favNos.length && !memoOnly.length) {
     html = `<div class="fav-empty">まだ登録がありません。<br>カードの 🤍 をタップするとお気に入りに登録できます。<br>写真をタップするとメモを書けます。</div>`
@@ -868,6 +933,23 @@ function renderFavList() {
     if (memoOnly.length) html += `<div class="fav-section">📝 メモのみのキャディ</div><div class="fav-list">${memoOnly.map(favRowHTML).join('')}</div>`
   }
   document.getElementById('favListBody').innerHTML = html
+}
+
+// ── お蔵入りリスト ──
+function openShelfList() {
+  renderShelfList()
+  document.getElementById('shelfListOverlay').classList.add('open')
+}
+function closeShelfList(e) {
+  if (e && e.target !== document.getElementById('shelfListOverlay')) return
+  document.getElementById('shelfListOverlay').classList.remove('open')
+}
+function renderShelfList() {
+  const nos = shelved.slice().sort((a, b) => a - b)
+  document.getElementById('shelfListSub').textContent = `お蔵入り ${nos.length} 名`
+  document.getElementById('shelfListBody').innerHTML = nos.length
+    ? `<div class="fav-list">${nos.map(favRowHTML).join('')}</div>`
+    : `<div class="fav-empty">お蔵入りはまだありません。<br>カード左上の <span class="bh-black" style="opacity:.35">💔</span> をタップすると登録できます。</div>`
 }
 
 // ════════ 過去のキャディ（history.json） ════════
@@ -973,11 +1055,11 @@ function renderHistory() {
 // ── バックアップ ──
 async function exportMyData() {
   const nMemo = Object.keys(memos).filter(hasMemo).length
-  if (!favorites.length && !nMemo) { showToast('書き出すお気に入り・メモがありません'); return }
+  if (!favorites.length && !nMemo && !shelved.length) { showToast('書き出すお気に入り・メモ・お蔵入りがありません'); return }
   const d = new Date()
   const ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0')
-  const data = { app: 'SIGC Golf Attendants', type: 'favorites-memos', version: 1,
-                 exportedAt: d.toISOString(), favorites, memos }
+  const data = { app: 'SIGC Golf Attendants', type: 'favorites-memos', version: 2,
+                 exportedAt: d.toISOString(), favorites, memos, shelved }
   const fname = `SIGC_favorites_backup_${ymd}.json`
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   try {
@@ -993,7 +1075,7 @@ async function exportMyData() {
   link.href = url; link.download = fname
   document.body.appendChild(link); link.click(); link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
-  showToast(`💾 バックアップを書き出しました（お気に入り${favorites.length}・メモ${nMemo}）`)
+  showToast(`💾 バックアップを書き出しました（お気に入り${favorites.length}・メモ${nMemo}・お蔵入り${shelved.length}）`)
 }
 function importMyData(input) {
   const file = input.files && input.files[0]
@@ -1006,7 +1088,10 @@ function importMyData(input) {
     if (!data || data.type !== 'favorites-memos' || !Array.isArray(data.favorites) || typeof data.memos !== 'object') {
       showToast('⚠️ SIGCのバックアップファイルではありません'); return
     }
-    const newFav = data.favorites.map(Number).filter(n => ALL.some(a => a.no === n))
+    // 古いバックアップ（お蔵入りなし）の場合は、今のお蔵入りをそのまま残す
+    const hasShelf = Array.isArray(data.shelved)
+    const newShelf = hasShelf ? data.shelved.map(Number).filter(n => ALL.some(a => a.no === n)) : shelved.slice()
+    const newFav = data.favorites.map(Number).filter(n => ALL.some(a => a.no === n) && !newShelf.includes(n))
     const newMemo = {}
     Object.keys(data.memos || {}).forEach(k => {
       const m = data.memos[k]
@@ -1014,16 +1099,18 @@ function importMyData(input) {
     })
     const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '不明'
     const msg = `バックアップ（${when}）を読み込みます。\n\n` +
-      `読み込む内容：お気に入り ${newFav.length} 名・メモ ${Object.keys(newMemo).length} 件\n` +
-      `現在の内容：お気に入り ${favorites.length} 名・メモ ${Object.keys(memos).filter(hasMemo).length} 件\n\n` +
+      `読み込む内容：お気に入り ${newFav.length} 名・メモ ${Object.keys(newMemo).length} 件` + (hasShelf ? `・お蔵入り ${newShelf.length} 名` : '（お蔵入りは今のまま）') + `\n` +
+      `現在の内容：お気に入り ${favorites.length} 名・メモ ${Object.keys(memos).filter(hasMemo).length} 件・お蔵入り ${shelved.length} 名\n\n` +
       `現在の内容は置き換わります。よろしいですか？`
     if (!confirm(msg)) return
     favorites = Array.from(new Set(newFav)).sort((a, b) => a - b)
     memos = newMemo
+    shelved = Array.from(new Set(newShelf)).sort((a, b) => a - b)
     if (!saveMyData()) return
     updateFilterCounts(); render()
     showToast('📂 バックアップを読み込みました')
     if (document.getElementById('favListOverlay').classList.contains('open')) renderFavList()
+    if (document.getElementById('shelfListOverlay').classList.contains('open')) renderShelfList()
   }
   reader.readAsText(file)
 }
@@ -1154,6 +1241,7 @@ function updateFilterCounts() {
   document.querySelector('[data-filter="coming"]').textContent = `COMING SOON (${c.coming})`
   document.querySelector('[data-filter="round"]').textContent  = `🚩 ラウンド同伴可能 (${roundN})`
   document.querySelector('[data-filter="fav"]').textContent    = `💛 お気に入り (${favorites.length})`
+  document.querySelector('[data-filter="shelf"]').innerHTML    = `<span class="bh-black">💔</span> お蔵入り (${shelved.length})`
 }
 
 function render() {
@@ -1166,6 +1254,7 @@ function render() {
     const matchFilter = currentFilter === 'all' ? true
       : currentFilter === 'round' ? a.round === true
       : currentFilter === 'fav' ? isFav(a.no)
+      : currentFilter === 'shelf' ? isShelved(a.no)
       : st === currentFilter
     return (!uq || String(a.no).includes(uq) || a.name.toUpperCase().includes(uq))
         && matchFilter
@@ -1178,6 +1267,8 @@ function render() {
   if (!filtered.length) {
     grid.innerHTML = currentFilter === 'fav' && !q
       ? `<div class="no-results"><div class="icon">💛</div><p>お気に入りはまだありません。<br>カードの 🤍 をタップすると登録できます。</p></div>`
+      : currentFilter === 'shelf' && !q
+      ? `<div class="no-results"><div class="icon bh-black">💔</div><p>お蔵入りはまだありません。<br>カード左上の 💔 をタップすると登録できます。</p></div>`
       : `<div class="no-results"><div class="icon">🌸</div><p>「${esc(q)}」に一致する結果はありませんでした。</p></div>`
     return
   }
@@ -1200,8 +1291,9 @@ function render() {
         <button class="photo-edit-btn" onclick="openPhotoEdit(${a.no}, '${esc(a.name)}')">📷 写真を変更</button>
       </div>` : ''
 
-    const fav = isFav(a.no)
-    return `<div class="card" style="animation-delay:${i*0.02}s">
+    const fav = isFav(a.no), shelf = isShelved(a.no)
+    return `<div class="card${shelf ? ' shelved' : ''}" style="animation-delay:${i*0.02}s">
+      <button class="shelf-btn ${shelf ? 'on' : ''}" onclick="toggleShelf(${a.no}, event)" aria-label="お蔵入り"><span class="bh">💔</span></button>
       <button class="fav-star ${fav ? 'on' : ''}" onclick="toggleFav(${a.no}, event)" aria-label="お気に入り">${fav ? '💛' : '🤍'}</button>
       ${hasMemo(a.no) ? '<span class="memo-badge">📝</span>' : ''}
       <img src="${getImgSrc(a, currentStyle)}" alt="${esc(a.name)}" loading="lazy" onclick="openDetail(${a.no})">
